@@ -8,6 +8,7 @@ OpenAI-compatible endpoint can write the dashboard's one-sentence summary.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from typing import Any
@@ -23,6 +24,8 @@ OBJECT_ALIASES: dict[str, tuple[str, ...]] = {
     "person": ("person", "people", "man", "woman", "individual", "individuals"),
 }
 VEHICLE_TYPES = {"truck", "van", "car", "cart", "vehicle"}
+
+logger = logging.getLogger(__name__)
 
 
 def _normalise(question: str) -> str:
@@ -239,7 +242,7 @@ def generate_ai_summary(
     """
     key = os.getenv("OPENAI_API_KEY", "").strip()
     if key:
-        model = os.getenv("OPENAI_MODEL", "gpt-4.1-mini").strip()
+        model = os.getenv("OPENAI_MODEL", "gpt-6-luna").strip()
         base_url = os.getenv(
             "OPENAI_BASE_URL",
             "https://api.openai.com/v1/chat/completions",
@@ -292,8 +295,11 @@ def generate_ai_summary(
                         },
                         {"role": "user", "content": prompt},
                     ],
-                    "temperature": 0.2,
-                    "max_tokens": 120,
+                    # GPT-6 reasoning models use max_completion_tokens.
+                    # Keep reasoning effort at none for this short summary task;
+                    # do not send temperature when using reasoning models.
+                    "reasoning_effort": "low",
+                    "max_completion_tokens": 160,
                 },
                 timeout=20,
             )
@@ -302,9 +308,24 @@ def generate_ai_summary(
             content = payload["choices"][0]["message"]["content"]
             if isinstance(content, str) and content.strip():
                 return content.strip().replace("\n", " "), True
-        except (requests.RequestException, KeyError, IndexError, TypeError, ValueError):
-            # No API key, model access, quota or network issue should break the app.
-            pass
+        except requests.HTTPError as exc:
+            # Keep the dashboard available, but leave a safe diagnostic in Cloud Logs.
+            status = exc.response.status_code if exc.response is not None else "unknown"
+            detail = ""
+            if exc.response is not None:
+                try:
+                    detail = exc.response.text[:500]
+                except Exception:
+                    detail = "Could not read API error response."
+            logger.warning(
+                "OpenAI summary request failed (HTTP %s): %s",
+                status,
+                detail or str(exc)[:500],
+            )
+        except requests.RequestException as exc:
+            logger.warning("OpenAI summary request failed (network): %s", str(exc)[:500])
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            logger.warning("OpenAI summary response could not be parsed: %s", str(exc)[:500])
 
     if not frames:
         return (
