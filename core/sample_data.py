@@ -1,0 +1,208 @@
+"""Synthetic drone observations for the PerimeterPulse demonstration.
+
+The data is intentionally simulated. Track IDs represent the output of an
+object tracker, while descriptions stand in for video-frame captions.
+"""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from datetime import datetime, timedelta
+
+
+BASE_DATE = "2026-12-19"
+
+SAMPLE_FRAMES = [
+    {
+        "frame_id": "PP-0001",
+        "timestamp": f"{BASE_DATE}T00:01:00",
+        "description": "A person in a dark jacket is standing beside the main gate.",
+        "track_id": "person-gate-01",
+        "zone": "Main gate",
+        "lat": 26.73120,
+        "lon": 94.20210,
+        "altitude_m": 18.2,
+        "speed_mps": 1.1,
+        "heading": 92,
+        "source": "simulated video + telemetry",
+    },
+    {
+        "frame_id": "PP-0002",
+        "timestamp": f"{BASE_DATE}T00:03:30",
+        "description": "The same person remains near the main gate and looks toward the property.",
+        "track_id": "person-gate-01",
+        "zone": "Main gate",
+        "lat": 26.73121,
+        "lon": 94.20211,
+        "altitude_m": 18.0,
+        "speed_mps": 0.4,
+        "heading": 94,
+        "source": "simulated video + telemetry",
+    },
+    {
+        "frame_id": "PP-0003",
+        "timestamp": f"{BASE_DATE}T00:07:00",
+        "description": "The person is still lingering beside the main gate without entering.",
+        "track_id": "person-gate-01",
+        "zone": "Main gate",
+        "lat": 26.73120,
+        "lon": 94.20212,
+        "altitude_m": 18.1,
+        "speed_mps": 0.2,
+        "heading": 91,
+        "source": "simulated video + telemetry",
+    },
+    {
+        "frame_id": "PP-0004",
+        "timestamp": f"{BASE_DATE}T00:10:30",
+        "description": "The person is still at the gate; no authorised entry is visible.",
+        "track_id": "person-gate-01",
+        "zone": "Main gate",
+        "lat": 26.73120,
+        "lon": 94.20210,
+        "altitude_m": 17.9,
+        "speed_mps": 0.3,
+        "heading": 90,
+        "source": "simulated video + telemetry",
+    },
+    {
+        "frame_id": "PP-0005",
+        "timestamp": f"{BASE_DATE}T08:14:00",
+        "description": "A blue Ford F150 enters through the main gate and heads toward the garage.",
+        "track_id": "vehicle-blue-f150-01",
+        "zone": "Main gate",
+        "lat": 26.73130,
+        "lon": 94.20230,
+        "altitude_m": 24.5,
+        "speed_mps": 4.8,
+        "heading": 180,
+        "source": "simulated video + telemetry",
+    },
+    {
+        "frame_id": "PP-0006",
+        "timestamp": f"{BASE_DATE}T08:17:00",
+        "description": "The blue Ford F150 is parked beside the garage entrance.",
+        "track_id": "vehicle-blue-f150-01",
+        "zone": "Garage",
+        "lat": 26.73155,
+        "lon": 94.20255,
+        "altitude_m": 24.1,
+        "speed_mps": 0.0,
+        "heading": 182,
+        "source": "simulated video + telemetry",
+    },
+    {
+        "frame_id": "PP-0007",
+        "timestamp": f"{BASE_DATE}T08:32:00",
+        "description": "The blue Ford F150 exits the property through the main gate.",
+        "track_id": "vehicle-blue-f150-01",
+        "zone": "Main gate",
+        "lat": 26.73131,
+        "lon": 94.20231,
+        "altitude_m": 23.8,
+        "speed_mps": 5.2,
+        "heading": 2,
+        "source": "simulated video + telemetry",
+    },
+    {
+        "frame_id": "PP-0008",
+        "timestamp": f"{BASE_DATE}T12:10:00",
+        "description": "A white delivery van arrives at the main gate during daytime.",
+        "track_id": "vehicle-white-van-02",
+        "zone": "Main gate",
+        "lat": 26.73129,
+        "lon": 94.20229,
+        "altitude_m": 22.0,
+        "speed_mps": 3.1,
+        "heading": 181,
+        "source": "simulated video + telemetry",
+    },
+    {
+        "frame_id": "PP-0009",
+        "timestamp": f"{BASE_DATE}T12:14:00",
+        "description": "A delivery person steps out of the white van and walks toward reception.",
+        "track_id": "person-delivery-02",
+        "zone": "Driveway",
+        "lat": 26.73146,
+        "lon": 94.20243,
+        "altitude_m": 21.7,
+        "speed_mps": 1.5,
+        "heading": 270,
+        "source": "simulated video + telemetry",
+    },
+    {
+        "frame_id": "PP-0010",
+        "timestamp": f"{BASE_DATE}T17:42:00",
+        "description": "The blue Ford F150 enters the property through the main gate for a second time.",
+        "track_id": "vehicle-blue-f150-01",
+        "zone": "Main gate",
+        "lat": 26.73130,
+        "lon": 94.20230,
+        "altitude_m": 23.5,
+        "speed_mps": 4.4,
+        "heading": 179,
+        "source": "simulated video + telemetry",
+    },
+    {
+        "frame_id": "PP-0011",
+        "timestamp": f"{BASE_DATE}T17:45:00",
+        "description": "The blue Ford F150 is seen near the garage after entering again.",
+        "track_id": "vehicle-blue-f150-01",
+        "zone": "Garage",
+        "lat": 26.73156,
+        "lon": 94.20256,
+        "altitude_m": 23.7,
+        "speed_mps": 0.2,
+        "heading": 181,
+        "source": "simulated video + telemetry",
+    },
+    {
+        "frame_id": "PP-0012",
+        "timestamp": f"{BASE_DATE}T18:03:00",
+        "description": "The blue Ford F150 exits the property before evening security rounds.",
+        "track_id": "vehicle-blue-f150-01",
+        "zone": "Main gate",
+        "lat": 26.73131,
+        "lon": 94.20231,
+        "altitude_m": 23.4,
+        "speed_mps": 5.0,
+        "heading": 1,
+        "source": "simulated video + telemetry",
+    },
+    {
+        "frame_id": "PP-0013",
+        "timestamp": f"{BASE_DATE}T21:26:00",
+        "description": "A person walks briefly along the outer fence and leaves the camera view.",
+        "track_id": "person-fence-03",
+        "zone": "Outer fence",
+        "lat": 26.73188,
+        "lon": 94.20282,
+        "altitude_m": 19.0,
+        "speed_mps": 1.8,
+        "heading": 45,
+        "source": "simulated video + telemetry",
+    },
+    {
+        "frame_id": "PP-0014",
+        "timestamp": f"{BASE_DATE}T22:48:00",
+        "description": "A maintenance cart briefly crosses the marked restricted service lane.",
+        "track_id": "vehicle-cart-04",
+        "zone": "Restricted service lane",
+        "lat": 26.73202,
+        "lon": 94.20297,
+        "altitude_m": 16.4,
+        "speed_mps": 2.0,
+        "heading": 90,
+        "source": "simulated video + telemetry",
+    },
+]
+
+
+def get_sample_frames() -> list[dict]:
+    """Return a deep copy so a session can safely modify its own observations."""
+    return deepcopy(SAMPLE_FRAMES)
+
+
+def demo_window() -> tuple[str, str]:
+    timestamps = [frame["timestamp"] for frame in SAMPLE_FRAMES]
+    return min(timestamps), max(timestamps)
