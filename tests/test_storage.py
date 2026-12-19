@@ -16,3 +16,17 @@ def test_sqlite_index_can_filter_by_object_zone_and_caption(tmp_path):
     assert all(row["object_type"] == "truck" for row in trucks)
     assert len(gate) >= 5
     assert len(ford) == 6
+
+
+def test_sqlite_index_filters_by_timestamp(tmp_path):
+    observations, alerts = analyze_frames(get_sample_frames())
+    db_path = tmp_path / "time-filter.db"
+    replace_dataset(get_sample_frames(), observations, alerts, db_path)
+
+    results = search_frames(
+        start="2026-12-19T08:10:00",
+        end="2026-12-19T08:20:00",
+        db_path=db_path,
+    )
+
+    assert [row["frame_id"] for row in results] == ["PP-0005", "PP-0006"]

@@ -68,3 +68,31 @@ def test_low_altitude_telemetry_raises_safety_alert():
     low_alerts = [alert for alert in alerts if alert["alert_type"] == "low_altitude"]
     assert len(low_alerts) == 1
     assert "3.2 m" in low_alerts[0]["message"]
+
+
+def test_gps_geofence_alert_is_generated_for_outside_coordinates():
+    frames = get_sample_frames()
+    frames.append({
+        "frame_id": "PP-TEST-GPS",
+        "timestamp": "2026-12-19T20:00:00",
+        "description": "A person is walking near the outer fence.",
+        "track_id": "person-gps-01",
+        "zone": "Outer fence",
+        "lat": 26.74000,
+        "lon": 94.21000,
+        "altitude_m": 18.0,
+        "speed_mps": 1.0,
+        "heading": 90,
+    })
+
+    _, alerts = analyze_frames(frames)
+    gps_alerts = [alert for alert in alerts if alert["alert_type"] == "geofence_breach"]
+
+    assert len(gps_alerts) == 1
+    assert gps_alerts[0]["evidence_frame_ids"] == ["PP-TEST-GPS"]
+    assert "outside" in gps_alerts[0]["message"].lower()
+
+
+def test_sample_gps_coordinates_are_inside_geofence():
+    _, alerts = analyze_frames(get_sample_frames())
+    assert all(alert["alert_type"] != "geofence_breach" for alert in alerts)

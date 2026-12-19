@@ -222,21 +222,64 @@ with overview_tab:
 
 with evidence_tab:
     st.markdown("<div class='section-kicker'>02 / Searchable frame index</div>", unsafe_allow_html=True)
-    st.write("Each simulated frame is stored with its timestamp, caption, track ID, zone, and telemetry. Search the index rather than relying on a summary alone.")
-    filters = st.columns([1, 1, 1.3, 1])
+    st.write(
+        "Each simulated frame is stored with its timestamp, caption, track ID, zone, and telemetry. "
+        "Filter by object, location, date, time, or free-text evidence."
+    )
+
     object_options = ["All"] + sorted({row["object_type"] for row in frames})
     zone_options = ["All"] + sorted({row["zone"] for row in frames})
-    with filters[0]:
-        object_filter = st.selectbox("Object type", object_options)
-    with filters[1]:
-        zone_filter = st.selectbox("Zone", zone_options)
-    with filters[2]:
-        text_filter = st.text_input("Search caption / track", placeholder="e.g. blue Ford, gate, person")
-    with filters[3]:
-        st.markdown("<div class='small-note'>INDEX BACKEND</div><div class='mono' style='color:#f2b84b;font-size:.9rem;margin-top:5px'>SQLite · indexed</div>", unsafe_allow_html=True)
+    parsed_timestamps = [datetime.fromisoformat(row["timestamp"]) for row in frames]
+    earliest_date = min(parsed_timestamps).date() if parsed_timestamps else date.today()
+    latest_date = max(parsed_timestamps).date() if parsed_timestamps else date.today()
 
-    matches = search_frames(object_query=object_filter, zone_query=zone_filter, text_query=text_filter, db_path=st.session_state.db_path)
-    st.caption(f"{len(matches)} matching frame(s) · ordered chronologically")
+    filters = st.columns([1, 1, 1.35, 1.35])
+    with filters[0]:
+        object_filter = st.selectbox("Object type", object_options, key="evidence_object_filter")
+    with filters[1]:
+        zone_filter = st.selectbox("Zone", zone_options, key="evidence_zone_filter")
+    with filters[2]:
+        start_date = st.date_input(
+            "From date", value=earliest_date, key="evidence_start_date"
+        )
+        start_time = st.time_input(
+            "From time", value=time(0, 0), key="evidence_start_time"
+        )
+    with filters[3]:
+        end_date = st.date_input(
+            "To date", value=latest_date, key="evidence_end_date"
+        )
+        end_time = st.time_input(
+            "To time", value=time(23, 59), key="evidence_end_time"
+        )
+
+    text_filter = st.text_input(
+        "Search caption / tracker ID",
+        placeholder="e.g. blue Ford, gate, person-gate-01",
+        key="evidence_text_filter",
+    )
+
+    start_timestamp = datetime.combine(start_date, start_time).isoformat(timespec="seconds")
+    # Include the entire selected end minute (the time picker is minute-granular).
+    end_timestamp = datetime.combine(end_date, end_time).replace(second=59).isoformat(timespec="seconds")
+
+    if start_timestamp > end_timestamp:
+        st.error("The start date/time must be earlier than the end date/time.")
+        matches = []
+    else:
+        matches = search_frames(
+            object_query=object_filter,
+            zone_query=zone_filter,
+            text_query=text_filter,
+            start=start_timestamp,
+            end=end_timestamp,
+            db_path=st.session_state.db_path,
+        )
+
+    st.caption(
+        f"{len(matches)} matching frame(s) · {start_timestamp.replace('T', ' ')} "
+        f"to {end_timestamp.replace('T', ' ')} · ordered chronologically"
+    )
     st.dataframe(frame_dataframe(matches), use_container_width=True, hide_index=True, height=390)
 
     if matches:
@@ -338,7 +381,8 @@ with simulation_tab:
         "Loitering: person + main gate + at least 3 observations spanning 5 minutes\n"
         "Repeated vehicle: same tracker ID + at least 2 entry observations\n"
         "Restricted zone: any classified object in a restricted/service-lane zone\n"
-        "Telemetry safety: drone altitude below 5 metres",
+        "Telemetry safety: drone altitude below 5 metres\n"
+        "GPS geofence: drone latitude/longitude must remain inside the configured property bounds",
         language="text",
     )
 

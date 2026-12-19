@@ -26,6 +26,16 @@ ACTION_PATTERNS = [
 
 RESTRICTED_TERMS = ("restricted", "service lane", "no-entry")
 
+# Synthetic bounding box for the demonstration property. All sample GPS points
+# fall within these bounds. Replace with the surveyed property polygon in a
+# real deployment; this rectangular check is a prototype simplification.
+PROPERTY_GEOFENCE = {
+    "min_lat": 26.7308,
+    "max_lat": 26.7324,
+    "min_lon": 94.2017,
+    "max_lon": 94.2034,
+}
+
 
 def _parse_datetime(value: str) -> datetime:
     try:
@@ -225,6 +235,39 @@ def analyze_frames(
                     ),
                     evidence=[row],
                     recommendation="Check the flight controller and confirm the drone is clear of obstacles.",
+                    confidence=0.99,
+                )
+            )
+
+    # Rule 5: GPS geofence guardrail. Missing/invalid coordinates are skipped;
+    # they are not silently interpreted as a breach.
+    for row in observations:
+        try:
+            latitude = float(row.get("lat"))
+            longitude = float(row.get("lon"))
+        except (TypeError, ValueError):
+            continue
+
+        inside_geofence = (
+            PROPERTY_GEOFENCE["min_lat"] <= latitude <= PROPERTY_GEOFENCE["max_lat"]
+            and PROPERTY_GEOFENCE["min_lon"] <= longitude <= PROPERTY_GEOFENCE["max_lon"]
+        )
+        if not inside_geofence:
+            alerts.append(
+                _alert(
+                    alert_type="geofence_breach",
+                    severity="high",
+                    title="Drone outside property boundary",
+                    message=(
+                        f"GPS telemetry reports latitude {latitude:.5f}, longitude "
+                        f"{longitude:.5f} at {row['timestamp'][11:16]}, outside "
+                        "the configured demonstration property bounds."
+                    ),
+                    evidence=[row],
+                    recommendation=(
+                        "Review the drone's reported position and flight path. "
+                        "Confirm whether the boundary or telemetry reading is correct."
+                    ),
                     confidence=0.99,
                 )
             )
